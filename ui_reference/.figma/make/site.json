@@ -1,0 +1,10 @@
+{
+  "description": "This web application enhances frontend projects with a modern, user-friendly UI built on the React framework, providing an engaging experience for users.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
