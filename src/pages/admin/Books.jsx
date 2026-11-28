@@ -7,8 +7,10 @@ export default function AdminBooks() {
   const [books, setBooks] = useState([]);
   const [search, setSearch] = useState('');
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showEditModal, setShowEditModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedBook, setSelectedBook] = useState(null);
+  const [editingBookId, setEditingBookId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -21,6 +23,16 @@ export default function AdminBooks() {
     totalCopies: '',
     location: '',
     description: ''
+  });
+  const [editFormData, setEditFormData] = useState({
+    title: '',
+    author: '',
+    isbn: '',
+    category: '',
+    totalCopies: '',
+    location: '',
+    description: '',
+    status: ''
   });
 
   const loadBooks = async () => {
@@ -115,6 +127,42 @@ export default function AdminBooks() {
     }
   };
 
+    const handleEditBook = async () => {
+    if (!editingBookId) return;
+
+    try {
+      setSaving(true);
+      const bookData = {
+        title: editFormData.title.trim(),
+        author: editFormData.author.trim(),
+        isbn: editFormData.isbn.trim(),
+        category: editFormData.category.trim(),
+        totalCopies: Number(editFormData.totalCopies),
+        availableCopies: Number(editFormData.totalCopies),
+        location: editFormData.location.trim(),
+        description: editFormData.description.trim(),
+        status: editFormData.status || 'AVAILABLE'
+      };
+
+      const result = await apiService.updateBook(editingBookId, bookData);
+      if (result.success) {
+        setBooks(prev => prev.map(b => b.id === editingBookId ? result.data : b));
+        setShowEditModal(false);
+        setEditingBookId(null);
+        setEditFormData({ title: '', author: '', isbn: '', category: '', totalCopies: '', location: '' });
+        alert('Book updated successfully');
+      } else {
+        alert(result.message || 'Failed to update book');
+      }
+    } catch (err) {
+      console.error('Update book error:', err);
+      alert('Failed to update book');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  
   const handleDeleteBook = async () => {
     if (!selectedBook?.id) return;
     try {
@@ -250,16 +298,29 @@ export default function AdminBooks() {
                         <StatusBadge status={book.status || 'AVAILABLE'} />
                       </td>
                       <td>
-                        <button
-                          type="button"
-                          className="btn btn-danger btn-sm"
-                          onClick={() => {
-                            setSelectedBook(book);
-                            setShowDeleteModal(true);
-                          }}
-                        >
-                          Delete
-                        </button>
+                        <div style={{ display: 'flex', gap: '0.5rem' }}>
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() => {
+                              setEditingBookId(book.id);
+                              setEditFormData({ ...book });
+                              setShowEditModal(true);
+                            }}
+                          >
+                            Edit
+                          </button>
+                          <button
+                            type="button"
+                            className="btn btn-danger btn-sm"
+                            onClick={() => {
+                              setSelectedBook(book);
+                              setShowDeleteModal(true);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -386,6 +447,122 @@ export default function AdminBooks() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* EDIT BOOK MODAL */}
+      {showEditModal && (
+        <div className="modal-overlay" onClick={() => setShowEditModal(false)}>
+          <div className="modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '620px' }}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <span>✏️</span>
+                <h2>Edit Book Details</h2>
+              </div>
+              <button className="modal-close" onClick={() => setShowEditModal(false)}>×</button>
+            </div>
+
+            <div className="modal-body">
+              <div className="grid grid-2" style={{ gap: '1rem' }}>
+                <div className="form-group">
+                  <label>Book Title *</label>
+                  <input
+                    type="text"
+                    name="title"
+                    value={editFormData.title}
+                    onChange={(e) => setEditFormData({ ...editFormData, title: e.target.value })}
+                    placeholder="e.g. Design Patterns in Enterprise SOA"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Author *</label>
+                  <input
+                    type="text"
+                    name="author"
+                    value={editFormData.author}
+                    onChange={(e) => setEditFormData({ ...editFormData, author: e.target.value })}
+                    placeholder="e.g. Erich Gamma, Richard Helm"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-2" style={{ gap: '1rem' }}>
+                <div className="form-group">
+                  <label>ISBN Number</label>
+                  <input
+                    type="text"
+                    name="isbn"
+                    value={editFormData.isbn}
+                    onChange={(e) => setEditFormData({ ...editFormData, isbn: e.target.value })}
+                    placeholder="978-0201633610"
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Category</label>
+                  <input
+                    type="text"
+                    name="category"
+                    value={editFormData.category}
+                    onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
+                    placeholder="Computer Science"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-2" style={{ gap: '1rem' }}>
+                <div className="form-group">
+                  <label>Total Physical Copies *</label>
+                  <input
+                    type="number"
+                    name="totalCopies"
+                    value={editFormData.totalCopies}
+                    onChange={(e) => setEditFormData({ ...editFormData, totalCopies: e.target.value })}
+                    placeholder="15"
+                    min="1"
+                    required
+                  />
+                </div>
+                <div className="form-group">
+                  <label>Shelf Location</label>
+                  <input
+                    type="text"
+                    name="location"
+                    value={editFormData.location}
+                    onChange={(e) => setEditFormData({ ...editFormData, location: e.target.value })}
+                    placeholder="Bay 3 - Tier 2"
+                  />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label>Description / Synopsis</label>
+                <textarea
+                  name="description"
+                  value={editFormData.description}
+                  onChange={(e) => setEditFormData({ ...editFormData, description: e.target.value })}
+                  placeholder="Brief description of book contents and syllabus relevance..."
+                  rows={3}
+                />
+              </div>
+
+              <div className="modal-footer">
+                <button
+                  type="button"
+                  className="btn btn-secondary"
+                  onClick={() => setShowAddModal(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-primary"
+                  disabled={saving}
+                >
+                  {saving ? 'Saving...' : 'Update Book'}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

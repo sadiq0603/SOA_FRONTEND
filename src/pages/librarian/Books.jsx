@@ -10,12 +10,24 @@ export default function LibrarianBooks() {
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [selectedBook, setSelectedBook] = useState(null);
   const [formData, setFormData] = useState({ title: '', author: '', isbn: '', category: '', totalCopies: '', location: '' });
+  const [editFormData, setEditFormData] = useState({ title: '', author: '', isbn: '', category: '', totalCopies: '', location: '', status: '' });
+  const [editingBookId, setEditingBookId] = useState(null);
+  const [showEditModal, setShowEditModal] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const loadBooks = async () => {
-      const result = await apiService.getBooks({ search });
-      if (result.success) {
-        setBooks(result.data);
+      setLoading(true);
+      try {
+        const result = await apiService.getBooks({ search });
+        if (result.success) {
+          setBooks(result.data);
+        }
+      } catch (err) {
+        console.error('Load books error:', err);
+      } finally {
+        setLoading(false);
       }
     };
     loadBooks();
@@ -37,6 +49,41 @@ export default function LibrarianBooks() {
       setFormData({ title: '', author: '', isbn: '', category: '', totalCopies: '', location: '' });
       setShowAddModal(false);
       alert('Book added successfully');
+    }
+  };
+
+  const handleEditBook = async () => {
+    if (!editingBookId) return;
+
+    try {
+      setSaving(true);
+      const bookData = {
+        title: editFormData.title.trim(),
+        author: editFormData.author.trim(),
+        isbn: editFormData.isbn.trim(),
+        category: editFormData.category.trim(),
+        totalCopies: Number(editFormData.totalCopies),
+        availableCopies: Number(editFormData.totalCopies),
+        location: editFormData.location.trim(),
+        status: editFormData.status || 'AVAILABLE'
+      };
+
+      const result = await apiService.updateBook(editingBookId, bookData);
+      if (result.success) {
+        // Update the book in state
+        setBooks(books.map(b => b.id === editingBookId ? result.data : b));
+        setShowEditModal(false);
+        setEditingBookId(null);
+        setEditFormData({ title: '', author: '', isbn: '', category: '', totalCopies: '', location: '' });
+        alert('Book updated successfully');
+      } else {
+        alert(result.message || 'Failed to update book');
+      }
+    } catch (err) {
+      console.error('Edit book error:', err);
+      alert('Failed to update book');
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -138,6 +185,16 @@ export default function LibrarianBooks() {
                       }}
                     >
                       Delete
+                    </button>
+                    <button
+                      className="btn btn-success btn-sm"
+                      onClick={() => {
+                        setEditingBookId(book.id);
+                        setEditFormData({ ...book });
+                        setShowEditModal(true);
+                      }}
+                    >
+                      Edit
                     </button>
                   </div>
                 </td>
